@@ -1,3 +1,3 @@
-from .core import cycle_time, lead_time, reopen_rate, review_duration
+from .core import calculate_all, cycle_time, lead_time, reopen_rate, review_duration, wip
 
-__all__ = ["cycle_time", "lead_time", "reopen_rate", "review_duration"]
+__all__ = ["calculate_all", "cycle_time", "lead_time", "reopen_rate", "review_duration", "wip"]

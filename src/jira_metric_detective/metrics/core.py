@@ -84,3 +84,21 @@ def review_duration(issues: list[Issue], events: list[IssueEvent], start: dateti
     return MetricResult("review_duration_days", sum(durations) / len(durations) if durations else None, len(durations), start, end, "Mean duration of completed visits to configured review statuses ending in the period.", "Open review visits are not included because their end time is unknown.")
 
 
+def wip(issues: list[Issue], events: list[IssueEvent], snapshot: datetime, workflow: WorkflowConfig) -> MetricResult:
+    by_issue = _events_by_issue(events)
+    count = 0
+    for issue in issues:
+        state: str | None = None
+        for event in by_issue.get(issue.issue_id, []):
+            if event.changed_at > snapshot:
+                break
+            state = event.new_value
+        if state in workflow.active_statuses:
+            count += 1
+    return MetricResult("wip_count", float(count), count, snapshot, snapshot, "Count of issues whose latest known status at the period end is a configured active status.", "Issues with no status-history entry before the snapshot are excluded.")
+
+
+def calculate_all(issues: list[Issue], events: list[IssueEvent], start: datetime, end: datetime, workflow: WorkflowConfig) -> tuple[list[MetricResult], dict[str, list[dict[str, object]]]]:
+    cycle, cycle_evidence = cycle_time(issues, events, start, end, workflow)
+    results = [cycle, lead_time(issues, events, start, end, workflow), reopen_rate(issues, events, start, end, workflow), review_duration(issues, events, start, end, workflow), wip(issues, events, end, workflow)]
+    return results, {"cycle_time_days": cycle_evidence}
