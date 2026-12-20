@@ -2,7 +2,7 @@
 
 Local-first, evidence-driven historical analytics for Jira Cloud. The project reads Jira issues and changelog history, reconstructs delivery transitions, calculates transparent metrics, compares time periods, and links unusual changes back to issue-level evidence.
 
-Maintained by [asharma32](https://github.com/asharma32).
+Maintained by [asharma3227](https://github.com/asharma3227).
 
 It is **read-only**: it does not create, update, or delete Jira content. It does not send data to a hosted service or an LLM.
 
