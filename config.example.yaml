@@ -1,0 +1,7 @@
+database_path: data/jira_metric_detective.duckdb
+workflow:
+  active_statuses: ["In Progress", "Code Review", "In Testing"]
+  done_statuses: ["Done"]
+  review_statuses: ["Code Review"]
+detective:
+  change_threshold_percent: 25
