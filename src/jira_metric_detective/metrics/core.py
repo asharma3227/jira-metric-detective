@@ -49,3 +49,38 @@ def lead_time(issues: list[Issue], events: list[IssueEvent], start: datetime, en
     return MetricResult("lead_time_days", sum(records) / len(records) if records else None, len(records), start, end, "Mean time from issue creation to first configured done status; cohort is issues completed in the period.", "Issues without a usable completion transition are excluded.")
 
 
+def reopen_rate(issues: list[Issue], events: list[IssueEvent], start: datetime, end: datetime, workflow: WorkflowConfig) -> MetricResult:
+    by_issue = _events_by_issue(events)
+    completed, reopened = 0, 0
+    for issue in issues:
+        history = by_issue.get(issue.issue_id, [])
+        had_done = False
+        completed_in_period = False
+        was_reopened = False
+        for event in history:
+            if event.new_value in workflow.done_statuses:
+                had_done = True
+                completed_in_period |= _in_period(event.changed_at, start, end)
+            elif had_done and event.new_value not in workflow.done_statuses:
+                was_reopened = True
+        if completed_in_period:
+            completed += 1
+            reopened += int(was_reopened)
+    return MetricResult("reopen_rate_percent", 100 * reopened / completed if completed else None, completed, start, end, "Percentage of issues completed in the period that later transitioned from a configured done status to another status.", "Reopens before the selected completion period are excluded.")
+
+
+def review_duration(issues: list[Issue], events: list[IssueEvent], start: datetime, end: datetime, workflow: WorkflowConfig) -> MetricResult:
+    by_issue = _events_by_issue(events)
+    durations: list[float] = []
+    for issue in issues:
+        entered: datetime | None = None
+        for event in by_issue.get(issue.issue_id, []):
+            if event.new_value in workflow.review_statuses and entered is None:
+                entered = event.changed_at
+            elif entered and event.new_value not in workflow.review_statuses:
+                if _in_period(event.changed_at, start, end):
+                    durations.append((event.changed_at - entered).total_seconds() / 86400)
+                entered = None
+    return MetricResult("review_duration_days", sum(durations) / len(durations) if durations else None, len(durations), start, end, "Mean duration of completed visits to configured review statuses ending in the period.", "Open review visits are not included because their end time is unknown.")
+
+
