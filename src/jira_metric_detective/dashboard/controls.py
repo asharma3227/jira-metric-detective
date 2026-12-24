@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import streamlit as st
 
@@ -62,21 +62,27 @@ def _date_to_datetime(day: object) -> datetime:
 
 def render_analysis_controls(project_key: str, issues: list[Issue], events: list[IssueEvent], workflow: WorkflowConfig) -> DashboardControls | None:
     lower, upper = event_bounds(events)
+    lower_date = lower.date()
+    upper_date = (upper - timedelta(days=1)).date()
     types = sorted({issue.issue_type for issue in issues if issue.issue_type})
     with st.sidebar:
         st.header("Analysis controls")
         selected_types = st.multiselect("Issue types", types, default=types, help="Filters all Phase 2 calculations to the selected work-item types.")
         selected_range = st.date_input(
             "Current period",
-            value=(lower.date(), upper.date()),
-            min_value=lower.date(),
-            max_value=upper.date(),
+            value=(lower_date, upper_date),
+            min_value=lower_date,
+            max_value=upper_date,
+            help="Both selected dates are included in the analysis period.",
         )
         if not isinstance(selected_range, tuple) or len(selected_range) != 2:
             st.warning("Choose both a start and end date.")
             return None
         try:
-            current = AnalysisPeriod(_date_to_datetime(selected_range[0]), _date_to_datetime(selected_range[1]))
+            current = AnalysisPeriod(
+                _date_to_datetime(selected_range[0]),
+                _date_to_datetime(selected_range[1] + timedelta(days=1)),
+            )
             previous = previous_period_for(current)
         except ValueError:
             st.warning("Choose a period with a positive duration.")
