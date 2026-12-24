@@ -2,6 +2,7 @@ from .aging import AgingWipItem, aging_wip
 from .distribution import IssueTypeDistribution, issue_type_distribution
 from .flow import FlowEfficiencyItem, average_flow_efficiency, flow_efficiency
 from .periods import AnalysisPeriod, filter_events, filter_issues_active_in_period, filter_issues_by_type
+from .quality import profile_data_quality
 from .reopens import WeeklyReopenTrend, weekly_reopen_trend
 from .service import AnalyticsSnapshot, build_analytics_snapshot
 from .status_intervals import reconstruct_status_intervals
@@ -25,6 +26,7 @@ __all__ = [
     "issue_type_distribution",
     "flow_efficiency",
     "percentile",
+    "profile_data_quality",
     "reconstruct_status_intervals",
     "WeeklyReopenTrend",
     "weekly_reopen_trend",
