@@ -16,7 +16,7 @@ class WeeklyThroughput:
     issue_keys: tuple[str, ...]
 
 
-def _week_start(moment: datetime) -> datetime:
+def week_start(moment: datetime) -> datetime:
     monday = moment.date() - timedelta(days=moment.weekday())
     return datetime.combine(monday, time.min, tzinfo=moment.tzinfo)
 
@@ -32,14 +32,14 @@ def weekly_throughput(
             first_completion.setdefault(event.issue_id, event)
 
     weeks: dict[datetime, list[str]] = defaultdict(list)
-    cursor = _week_start(period.start)
-    last_week = _week_start(period.end - timedelta(microseconds=1))
+    cursor = week_start(period.start)
+    last_week = week_start(period.end - timedelta(microseconds=1))
     while cursor <= last_week:
         weeks[cursor] = []
         cursor += timedelta(days=7)
     for issue_id, event in first_completion.items():
         if period.contains(event.changed_at):
-            weeks[_week_start(event.changed_at)].append(issue_keys.get(issue_id, event.issue_key))
+            weeks[week_start(event.changed_at)].append(issue_keys.get(issue_id, event.issue_key))
     return [
         WeeklyThroughput(week_start=week, completed_count=len(keys), issue_keys=tuple(sorted(keys)))
         for week, keys in sorted(weeks.items())
