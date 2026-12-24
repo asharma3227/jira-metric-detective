@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 
 @dataclass(frozen=True)
@@ -74,6 +74,18 @@ class MetricResult:
     period_end: datetime
     definition: str
     limitations: str | None = None
+
+
+@dataclass(frozen=True)
+class DataQualityResult:
+    """A transparent statement about the reliability of a local calculation."""
+
+    check_name: str
+    status: Literal["good", "warning", "unavailable"]
+    affected_records: int
+    total_records: int
+    message: str
+    recommendation: str | None = None
 
 
 @dataclass(frozen=True)
