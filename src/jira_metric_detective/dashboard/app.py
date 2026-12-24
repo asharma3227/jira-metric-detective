@@ -1,21 +1,23 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
-
-import pandas as pd
 import streamlit as st
 
+from jira_metric_detective.analytics import (
+    build_analytics_snapshot,
+    filter_issues_active_in_period,
+    profile_data_quality,
+    reconstruct_status_intervals,
+)
 from jira_metric_detective.config import Settings
-from jira_metric_detective.connectors import JiraClient, JiraClientError, JiraCredentials
-from jira_metric_detective.demo import synthetic_dataset
-from jira_metric_detective.detector import compare_metrics
-from jira_metric_detective.ingestion import extract_project
-from jira_metric_detective.metrics import calculate_all
 from jira_metric_detective.storage import DuckDBStore
 
-
-def _dt(day: object) -> datetime:
-    return datetime.combine(day, datetime.min.time(), tzinfo=UTC)  # type: ignore[arg-type]
+from jira_metric_detective.dashboard.components import render_phase_banner
+from jira_metric_detective.dashboard.controls import render_analysis_controls, render_data_source
+from jira_metric_detective.dashboard.explorer import render_data_quality, render_issue_explorer, render_metric_definitions
+from jira_metric_detective.dashboard.flow import render_flow_analysis
+from jira_metric_detective.dashboard.overview import render_overview
+from jira_metric_detective.dashboard.state import filter_selection
+from jira_metric_detective.dashboard.trends import render_trends
 
 
 @st.cache_resource
@@ -26,67 +28,50 @@ def store(path: str) -> DuckDBStore:
 def main() -> None:
     st.set_page_config(page_title="Jira Metric Detective", page_icon="🔎", layout="wide")
     st.title("🔎 Jira Metric Detective")
-    st.caption("Read-only, local-first Jira Cloud historical analytics. Findings show associations, not proven causes.")
+    st.caption("Local, read-only Jira delivery analytics with transparent evidence and limitations.")
     settings = Settings.from_yaml("config.yaml")
     db = store(str(settings.database_path))
-
-    with st.sidebar:
-        st.header("Data source")
-        if st.button("Load synthetic demo", use_container_width=True):
-            issues, events = synthetic_dataset(); db.upsert(issues, events); st.success("Synthetic demo loaded.")
-        with st.expander("Sync Jira Cloud project"):
-            st.caption("Credentials are used only for this local session and are never stored by the app.")
-            url = st.text_input("Jira site URL", value="https://jirametrictest.atlassian.net")
-            email = st.text_input("Atlassian email")
-            token = st.text_input("API token", type="password")
-            project = st.text_input("Project key", value="SCRUM")
-            if st.button("Read project", use_container_width=True):
-                try:
-                    with JiraClient(JiraCredentials(url, email, token)) as client:
-                        result = extract_project(client, project)
-                    db.upsert(result.issues, result.events)
-                    st.success(f"Read {len(result.issues)} issues and {len(result.events)} history entries.")
-                    if result.failures:
-                        st.warning(f"{len(result.failures)} issue(s) were skipped; inspect the application log locally.")
-                except JiraClientError as error:
-                    st.error(str(error))
+    is_demo = render_data_source(db)
 
     projects = db.project_keys()
     if not projects:
-        st.info("Load the synthetic demo or sync a Jira project to begin. No Jira data leaves this machine.")
+        st.info("Load the richer fictional demo to explore the dashboard. No Jira connection is required.")
         return
-    project = st.selectbox("Project", projects)
-    issues, events = db.issues(project), db.events(project)
-    event_dates = [event.changed_at.date() for event in events]
-    lower = min(event_dates) if event_dates else datetime.now(UTC).date() - timedelta(days=30)
-    upper = max(event_dates) + timedelta(days=1) if event_dates else datetime.now(UTC).date()
-    previous_start, current_start, current_end = st.columns(3)
-    with previous_start: prior_start = st.date_input("Previous period starts", value=lower, min_value=lower, max_value=upper)
-    with current_start: present_start = st.date_input("Current period starts", value=lower + (upper - lower) / 2, min_value=lower, max_value=upper)
-    with current_end: present_end = st.date_input("Current period ends", value=upper, min_value=lower, max_value=upper)
-    if not (prior_start < present_start < present_end):
-        st.warning("Choose consecutive, non-empty comparison periods.")
+    with st.sidebar:
+        project_key = st.selectbox("Project", projects)
+    issues, events = db.issues(project_key), db.events(project_key)
+    controls = render_analysis_controls(project_key, issues, events, settings.workflow)
+    if controls is None:
         return
-    previous, _ = calculate_all(issues, events, _dt(prior_start), _dt(present_start), settings.workflow)
-    current, evidence = calculate_all(issues, events, _dt(present_start), _dt(present_end), settings.workflow)
-    findings = compare_metrics(previous, current, settings.detective.change_threshold_percent, evidence)
-    cards = st.columns(len(current))
-    for column, metric in zip(cards, current):
-        value = "—" if metric.value is None else f"{metric.value:.1f}" + ("%" if metric.metric_name.endswith("percent") else "")
-        column.metric(metric.metric_name.replace("_", " ").title(), value, help=metric.definition)
-    st.subheader("Metric investigation")
-    if findings:
-        for finding in findings:
-            with st.expander(f"{finding.severity.upper()} · {finding.metric_name.replace('_', ' ')}"):
-                st.write(finding.description)
-                if finding.evidence:
-                    st.dataframe(pd.DataFrame(finding.evidence), use_container_width=True, hide_index=True)
-    else:
-        st.success("No configured metric changes exceeded the alert threshold.")
-    st.subheader("Metric definitions and limitations")
-    st.dataframe(pd.DataFrame([{"metric": r.metric_name, "sample_size": r.sample_size, "definition": r.definition, "limitation": r.limitations} for r in current]), use_container_width=True, hide_index=True)
-    with st.expander("Normalized historical evidence"):
-        st.dataframe(pd.DataFrame([event.row() for event in events]), use_container_width=True, hide_index=True)
+    render_phase_banner(is_demo or controls.is_demo)
+
+    type_issues, type_events = filter_selection(issues, events, set(controls.selection.issue_types))
+    current_issues = filter_issues_active_in_period(type_issues, controls.selection.current_period)
+    current_ids = {issue.issue_id for issue in current_issues}
+    current_events = [event for event in type_events if event.issue_id in current_ids]
+    previous_issues = filter_issues_active_in_period(type_issues, controls.selection.previous_period)
+    previous_ids = {issue.issue_id for issue in previous_issues}
+    previous_events = [event for event in type_events if event.issue_id in previous_ids]
+    current = build_analytics_snapshot(current_issues, current_events, controls.selection.current_period, controls.workflow)
+    previous = build_analytics_snapshot(previous_issues, previous_events, controls.selection.previous_period, controls.workflow)
+    intervals = reconstruct_status_intervals(current_issues, current_events, controls.selection.current_period.end)
+    quality = profile_data_quality(current_issues, current_events, intervals, current.cycle_time_distribution.count)
+
+    overview, trends, flow, explorer, quality_tab, definitions = st.tabs(
+        ["Overview", "Trends", "Flow analysis", "Issue explorer", "Data quality", "Definitions"]
+    )
+    with overview:
+        render_overview(current, previous, settings.detective.change_threshold_percent)
+    with trends:
+        render_trends(current)
+    with flow:
+        render_flow_analysis(current)
+    with explorer:
+        render_issue_explorer(current_issues, current_events, intervals)
+    with quality_tab:
+        render_data_quality(quality)
+    with definitions:
+        render_metric_definitions(list(current.metrics))
 
 
 if __name__ == "__main__":
