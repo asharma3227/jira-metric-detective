@@ -1,4 +1,5 @@
 from .aging import AgingWipItem, aging_wip
+from .distribution import IssueTypeDistribution, issue_type_distribution
 from .flow import FlowEfficiencyItem, average_flow_efficiency, flow_efficiency
 from .periods import AnalysisPeriod, filter_events, filter_issues_active_in_period, filter_issues_by_type
 from .reopens import WeeklyReopenTrend, weekly_reopen_trend
@@ -12,11 +13,13 @@ __all__ = [
     "AgingWipItem",
     "DistributionSummary",
     "FlowEfficiencyItem",
+    "IssueTypeDistribution",
     "aging_wip",
     "average_flow_efficiency",
     "filter_events",
     "filter_issues_active_in_period",
     "filter_issues_by_type",
+    "issue_type_distribution",
     "flow_efficiency",
     "percentile",
     "reconstruct_status_intervals",
