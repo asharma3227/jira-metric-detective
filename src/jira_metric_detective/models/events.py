@@ -37,6 +37,35 @@ class IssueEvent:
 
 
 @dataclass(frozen=True)
+class StatusInterval:
+    """A reconstructable visit to a workflow status.
+
+    `is_complete` is false when the interval is still open at the selected
+    snapshot. `is_partial` is true when earlier status history was unavailable.
+    Partial intervals are displayed, but excluded from duration aggregates.
+    """
+
+    issue_id: str
+    issue_key: str
+    status: str
+    entered_at: datetime
+    exited_at: datetime | None
+    is_complete: bool
+    is_partial: bool = False
+
+    @property
+    def duration_seconds(self) -> float | None:
+        if self.exited_at is None:
+            return None
+        return max(0.0, (self.exited_at - self.entered_at).total_seconds())
+
+    @property
+    def duration_days(self) -> float | None:
+        duration = self.duration_seconds
+        return duration / 86_400 if duration is not None else None
+
+
+@dataclass(frozen=True)
 class MetricResult:
     metric_name: str
     value: float | None
