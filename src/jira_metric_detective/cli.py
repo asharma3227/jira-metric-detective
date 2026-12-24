@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 from jira_metric_detective.config import Settings
 from jira_metric_detective.connectors import JiraClient, JiraCredentials
-from jira_metric_detective.demo import synthetic_dataset
+from jira_metric_detective.demo import analytics_demo_dataset
 from jira_metric_detective.detector import compare_metrics, export_findings
 from jira_metric_detective.ingestion import extract_project
 from jira_metric_detective.metrics import calculate_all
@@ -31,8 +31,8 @@ def main() -> None:
     store = DuckDBStore(settings.database_path)
     try:
         if args.command == "demo":
-            issues, events = synthetic_dataset(); store.upsert(issues, events)
-            print(f"Loaded {len(issues)} synthetic issues and {len(events)} events into {settings.database_path}.")
+            issues, events = analytics_demo_dataset(); store.upsert(issues, events)
+            print(f"Loaded {len(issues)} Phase 2 synthetic issues and {len(events)} events into {settings.database_path}.")
         elif args.command == "sync":
             import os
             credentials = JiraCredentials(os.environ.get("JIRA_BASE_URL", ""), os.environ.get("JIRA_EMAIL", ""), os.environ.get("JIRA_API_TOKEN", ""))
