@@ -12,7 +12,9 @@ It is **read-only**: it does not create, update, or delete Jira content. It does
 - UTC-normalized issue and changelog records stored locally in DuckDB.
 - Configurable cycle time, lead time, reopen rate, review duration, and WIP metrics.
 - Deterministic period comparison and evidence-backed findings; correlations are explicitly not presented as causation.
-- Synthetic data mode, CLI CSV export, and a Streamlit dashboard.
+- Rich fictional demo scenarios covering bottlenecks, reopens, multiple issue types, and aging work.
+- A guided dashboard: Overview, Trends, Flow Analysis, Issue Explorer, Data Quality, and Metric Definitions.
+- Median/P85 cycle-time distribution, weekly throughput, aging WIP, time-in-status, observed flow efficiency, reopen trends, and issue-type mix.
 
 ## Quick start
 
@@ -27,7 +29,7 @@ jmd demo
 streamlit run src/jira_metric_detective/dashboard/app.py
 ```
 
-The demo data is completely fictional. It is the safest way to explore the product.
+The demo data is completely fictional. It is the safest way to explore the product and the full Phase 2 dashboard without Jira credentials.
 
 ## Connect the supplied Jira test site
 
@@ -67,8 +69,8 @@ pytest
 - Only fields needed for the MVP are requested. Jira data remains local, but issue summaries may be sensitive—protect the local database accordingly.
 - Metrics depend on accessible and complete changelog history. Incomplete history leads to exclusions and stated limitations.
 
-See [architecture](docs/architecture.md), [metric definitions](docs/metric-definitions.md), [Jira setup](docs/jira-setup.md), and [security](docs/security.md).
+See [Phase 2 scope](docs/phase-2-dashboard-analytics.md), [architecture](docs/architecture.md), [metric definitions](docs/metric-definitions.md), [Jira setup](docs/jira-setup.md), and [security](docs/security.md).
 
 ## Publish
 
-See [the GitHub publishing guide](docs/github-publish.md). The project is initialized as a local Git repository but has no remote and has not been published.
+The public repository is available at [asharma3227/jira-metric-detective](https://github.com/asharma3227/jira-metric-detective). See [the GitHub publishing guide](docs/github-publish.md) when creating a fork or publishing a derivative.

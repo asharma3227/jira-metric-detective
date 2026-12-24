@@ -1,6 +1,6 @@
 # Publish to GitHub
 
-The repository is initialized locally and contains no credentials, databases, exports, or raw Jira data. Before publishing, review `git status` and then create an empty GitHub repository named `jira-metric-detective` under the `asharma32` account.
+The repository contains no credentials, databases, exports, or raw Jira data. Before publishing a fork or derivative, review `git status` and create an empty GitHub repository under your own account or organization.
 
 ```bash
 git add .
